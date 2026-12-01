@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>فاحص أبو عامر | جهاز فحص الأعطال</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d1f22">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eceae4;--panel:#fff;--ink:#192226;--mute:#5b686d;--line:#d6d3ca;--acc:#0f6b73;--acc-ink:#fff;--hi:#b3261e;--mid:#a86400;--lo:#2b7a3d;--scr:#0d1f22;--scr-ink:#7ff0d0;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10171a;--panel:#192327;--ink:#e8edee;--mute:#9aa9ae;--line:#2d3b40;--acc:#4cc3cc;--acc-ink:#06282b;--hi:#ff8a80;--mid:#ffc266;--lo:#7fd18f}}
+:root[data-theme="dark"]{--bg:#10171a;--panel:#192327;--ink:#e8edee;--mute:#9aa9ae;--line:#2d3b40;--acc:#4cc3cc;--acc-ink:#06282b;--hi:#ff8a80;--mid:#ffc266;--lo:#7fd18f}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;line-height:1.7}
+.wrap{max-width:560px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:1.35rem;margin:4px 0 12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.seg button{flex:1;font:inherit;font-weight:600;padding:9px;background:var(--panel);color:var(--mute);border:0;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink)}
+.screen{background:var(--scr);color:var(--scr-ink);border-radius:14px;padding:14px;border:2px solid var(--line)}
+.stat{display:flex;align-items:center;gap:8px;font-weight:600;min-height:28px}
+.led{width:12px;height:12px;border-radius:50%;background:#6b7b80;flex:none}
+.led.on{background:#3ddc97;box-shadow:0 0 8px #3ddc97}.led.busy{background:#ffc266;box-shadow:0 0 8px #ffc266}.led.err{background:#ff6b5e}
+.bar{height:6px;background:#1c3a3f;border-radius:3px;margin:8px 0}
+.bar i{display:block;height:100%;width:0;background:var(--scr-ink);border-radius:3px;transition:width .3s}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.tile{background:#12303a;border-radius:8px;padding:8px;text-align:center}
+.tile b{display:block;font-size:1.25rem;direction:ltr;font-variant-numeric:tabular-nums}
+.tile span{font-size:.75rem;opacity:.8}
+.go{display:block;width:100%;margin:14px 0;font:inherit;font-size:1.1rem;font-weight:700;padding:14px;border:0;border-radius:12px;background:var(--acc);color:var(--acc-ink);cursor:pointer}
+.go:disabled{opacity:.5;cursor:wait}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+.card h3{margin:0;font-size:1rem}
+.card p{margin:3px 0;font-size:.92rem;color:var(--mute)}
+.code{font-family:Consolas,monospace;font-weight:700;direction:ltr;display:inline-block;margin-inline-end:8px}
+.b{display:inline-block;font-size:.75rem;font-weight:700;border:1px solid currentColor;border-radius:4px;padding:0 7px;margin-inline-end:6px}
+.hi{color:var(--hi)}.mid{color:var(--mid)}.lo{color:var(--lo)}
+.ok{color:var(--lo);font-weight:700;padding:10px 2px}
+.sec{background:none;border:1px solid var(--line);color:var(--ink);font:inherit;padding:8px 14px;border-radius:8px;cursor:pointer;margin-top:4px}
+.note{color:var(--mute);font-size:.82rem;margin-top:18px}
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>فاحص أبو عامر</h1>
+<p style="margin:-6px 0 12px;color:var(--mute)">جهاز فحص أعطال المركبات OBD-II · المهندس محمد فواز أبو عامر</p>
+<div class="seg" role="group" aria-label="وضع التشغيل">
+<button id="mSim" aria-pressed="true">تجربة (محاكاة)</button>
+<button id="mBt" aria-pressed="false">اتصال حقيقي (بلوتوث)</button>
+</div>
+<div class="screen" aria-live="polite">
+<div class="stat"><span class="led" id="led"></span><span id="st">جاهز. اضغط "ابدأ الفحص".</span></div>
+<div class="bar"><i id="pg"></i></div>
+<div class="tiles">
+<div class="tile"><b id="vR">--</b><span>دورات RPM</span></div>
+<div class="tile"><b id="vS">--</b><span>سرعة كم/س</span></div>
+<div class="tile"><b id="vT">--</b><span>حرارة °C</span></div>
+<div class="tile"><b id="vL">--</b><span>حمل %</span></div>
+<div class="tile"><b id="vV">--</b><span>جهد V</span></div>
+<div class="tile"><b id="vM">--</b><span>لمبة المحرك</span></div>
+</div>
+</div>
+<button class="go" id="go">ابدأ الفحص</button>
+<div id="res"></div>
+<button class="sec" id="clr" hidden>مسح الأكواد من الذاكرة</button>
+<p class="note" id="nt"></p>
+<p class="note">تطوير المهندس محمد فواز أبو عامر 🛠️</p>
+</main>
+<script>
+var DB={P0011:["توقيت الكامات متقدم (VVT)","m","زيت متسخ أو منخفض، صمام تحكم VVT"],P0087:["ضغط سكة الوقود منخفض","h","فلتر وقود مسدود أو مضخة ضعيفة"],P0101:["حساس تدفق الهواء MAF خارج المدى","m","حساس متسخ أو تسريب هواء"],P0113:["حرارة الهواء الداخل مرتفعة","l","حساس IAT أو سلكه"],P0116:["حساس حرارة المحرك خارج المدى","m","حساس ECT أو الثرموستات"],P0128:["حرارة التبريد أقل من المطلوب","m","ثرموستات عالق مفتوح"],P0131:["حساس الأكسجين 1: جهد منخفض","m","حساس تالف أو تسريب عادم"],P0171:["خليط فقير (بنك 1)","m","تسريب هواء، MAF متسخ، ضغط وقود ضعيف"],P0172:["خليط غني (بنك 1)","m","بخاخ ينقط، فلتر هواء، حساس أكسجين"],P0300:["احتراق عشوائي بعدة أسطوانات","h","شمعات، كويلات، وقود أو تسريب هواء"],P0301:["فشل احتراق بالأسطوانة 1","h","شمعة أو كويل أو بخاخ لتلك الأسطوانة"],P0335:["حساس وضع الكرنك: عطل","h","حساس CKP أو سلكه"],P0340:["حساس عمود الكامات: عطل","m","حساس CMP أو سلكه أو التوقيت"],P0420:["كفاءة الكتالايزر منخفضة","m","كتالايزر مستهلك أو حساس أكسجين خلفي"],P0442:["تسريب صغير بنظام EVAP","l","غطاء خزان الوقود غير محكم"],P0455:["تسريب كبير بنظام EVAP","l","غطاء الخزان أو الخراطيم"],P0500:["حساس سرعة السيارة VSS","m","الحساس أو سلكه"],P0562:["جهد النظام منخفض","m","بطارية أو دينامو ضعيف"],P0700:["عطل بنظام ناقل الحركة","m","اقرأ أكواد TCM المرافقة"],P0741:["انزلاق قابض مبدل العزم","m","زيت القير أو سولينويد القفل"],C0035:["حساس سرعة العجلة الأمامية","m","حساس ABS أو حلقة الإشارة"],B0001:["دارة وسادة السائق الهوائية","h","لا تعبث بها، راجع مختص"],U0100:["فقدان الاتصال مع وحدة المحرك","h","سلك CAN، فيوز، أو وحدة التحكم"],U0121:["فقدان الاتصال مع وحدة ABS","m","سلك CAN أو وحدة ABS"]};
+var SV={h:["خطر","hi"],m:["انتباه","mid"],l:["بسيط","lo"]};
+var $=function(i){return document.getElementById(i)};
+var mode="sim",busy=false,live=null,tx,rx,buf="",wait=null,dev=null;
+function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML}
+function status(t,c,p){$("st").textContent=t;$("led").className="led "+(c||"");if(p!=null)$("pg").style.width=p+"%"}
+function setMode(m){if(busy)return;mode=m;$("mSim").setAttribute("aria-pressed",m==="sim");$("mBt").setAttribute("aria-pressed",m==="bt");
+$("nt").textContent=m==="sim"?"وضع المحاكاة: البيانات تجريبية وعشوائية، للتدريب وفهم شكل الجهاز فقط.":"الاتصال الحقيقي يحتاج جهاز ELM327 بلوتوث LE (BLE) موصول بمنفذ OBD-II، ومتصفح Chrome على أندرويد أو الكمبيوتر، وصفحة على رابط HTTPS. لا يعمل على آيفون.";}
+$("mSim").onclick=function(){setMode("sim")};$("mBt").onclick=function(){setMode("bt")};setMode("sim");
+function show(codes,mil){var h="";
+if(!codes.length)h='<div class="ok">✔ ما في أكواد أعطال مخزنة.</div>';
+codes.forEach(function(c){var d=DB[c],s=d?SV[d[1]]:["غير معروف","mid"],ex=d?d[2]:"ابحث عن الكود حسب ماركة السيارة، وافحص النظام المرتبط بحرفه الأول.";
+h+='<div class="card"><h3><span class="b '+s[1]+'">'+s[0]+'</span><span class="code">'+c+'</span>'+esc(d?d[0]:"كود غير موجود بقاعدة البيانات")+'</h3><p>أسباب شائعة: '+esc(ex)+'</p></div>'});
+$("res").innerHTML=h;$("clr").hidden=!codes.length}
+function tiles(r,s,t,l,v,m){$("vR").textContent=r;$("vS").textContent=s;$("vT").textContent=t;$("vL").textContent=l;$("vV").textContent=v;$("vM").textContent=m}
+var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+/* محاكاة */
+async function simScan(){var steps=["جاري الاتصال بالجهاز…","تهيئة البروتوكول (CAN 500k)…","قراءة حالة لمبة المحرك…","قراءة الأكواد المخزنة…","قراءة البيانات الحيّة…"];
+for(var i=0;i<steps.length;i++){status(steps[i],"busy",(i+1)*18);await sleep(700)}
+var keys=Object.keys(DB),n=Math.floor(Math.random()*4),codes=[];
+while(codes.length<n){var k=keys[Math.floor(Math.random()*keys.length)];if(codes.indexOf(k)<0)codes.push(k)}
+show(codes,n>0);status(n?"تم الفحص: "+n+" كود":"تم الفحص: النظام سليم","on",100);
+live=setInterval(function(){tiles(Math.round(820+Math.random()*60),0,Math.round(88+Math.random()*4),Math.round(18+Math.random()*6),(13.9+Math.random()*.4).toFixed(1),n?"ON":"OFF")},900)}
+/* ELM327 */
+function onData(e){buf+=new TextDecoder().decode(e.target.value);if(buf.indexOf(">")>-1){var r=buf;buf="";if(wait){var w=wait;wait=null;w(r)}}}
+async function wr(s){var d=new TextEncoder().encode(s+"\r");for(var i=0;i<d.length;i+=20){var c=d.slice(i,i+20);if(tx.properties.writeWithoutResponse)await tx.writeValueWithoutResponse(c);else await tx.writeValue(c)}}
+function send(c){return new Promise(function(res,rej){var t=setTimeout(function(){wait=null;rej(new Error("انتهت مهلة الرد على الأمر "+c))},9000);wait=function(r){clearTimeout(t);res(r)};wr(c).catch(rej)})}
+function hex(r){return r.toUpperCase().split(/[\r\n]+/).map(function(l){return l.replace(/^\s*\d:/,"").trim()}).filter(function(l){return /^[0-9A-F ]+$/.test(l)&&l.replace(/ /g,"").length!==3}).join("").replace(/ /g,"")}
+function pid(r,p){var h=hex(r),i=h.indexOf("41"+p);if(i<0)return null;return (h.slice(i+4).match(/../g)||[]).map(function(x){return parseInt(x,16)})}
+function dtcs(r){var h=hex(r),i=h.indexOf("43");if(i<0)return[];var b=(h.slice(i+2).match(/../g)||[]).map(function(x){return parseInt(x,16)});if(b.length%2)b.shift();var o=[];
+for(var j=0;j+1<b.length;j+=2){var a=b[j],c=b[j+1];if(!a&&!c)continue;var code="PCBU"[a>>6]+((a>>4)&3)+(a&15).toString(16).toUpperCase()+("0"+c.toString(16)).slice(-2).toUpperCase();if(o.indexOf(code)<0)o.push(code)}return o}
+async function readLive(){try{var a=pid(await send("010C"),"0C"),b=pid(await send("010D"),"0D"),t=pid(await send("0105"),"05"),l=pid(await send("0104"),"04"),v=pid(await send("0142"),"42");
+tiles(a?Math.round((a[0]*256+a[1])/4):"--",b?b[0]:"--",t?t[0]-40:"--",l?Math.round(l[0]*100/255):"--",v?((v[0]*256+v[1])/1000).toFixed(1):"--",$("vM").textContent)}catch(e){}}
+async function btScan(){
+if(!navigator.bluetooth)throw new Error("المتصفح ما بدعم البلوتوث. استخدم Chrome على أندرويد أو الكمبيوتر.");
+status("اختار جهاز ELM327 من القائمة…","busy",8);
+dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[0xFFF0,0xFFE0,0xFFE5,"e7810a71-73ae-499d-8c15-faa9aef0c3f2","000018f0-0000-1000-8000-00805f9b34fb"]});
+status("جاري الاتصال بالجهاز…","busy",18);
+var sv=await dev.gatt.connect(),ss=await sv.getPrimaryServices();tx=rx=null;
+for(var i=0;i<ss.length;i++){var cs=await ss[i].getCharacteristics();cs.forEach(function(c){if(!rx&&c.properties.notify)rx=c;if(!tx&&(c.properties.write||c.properties.writeWithoutResponse))tx=c})}
+if(!rx||!tx)throw new Error("ما لقيت قناة إرسال واستقبال. غالباً الجهاز بلوتوث كلاسيك وليس BLE.");
+await rx.startNotifications();rx.addEventListener("characteristicvaluechanged",onData);
+var init=["ATZ","ATE0","ATL0","ATS0","ATH0","ATSP0"];
+for(i=0;i<init.length;i++){status("تهيئة الجهاز ("+init[i]+")…","busy",24+i*4);await send(init[i]);if(init[i]==="ATZ")await sleep(800)}
+status("الاتصال بكمبيوتر السيارة (قد ياخذ ثواني)…","busy",52);
+var m=await send("0101");if(/UNABLE|ERROR|NO DATA/i.test(m))throw new Error("ما قدرت أتواصل مع السيارة. شغّل الكونتاكت (ON) وجرّب تاني.");
+var p=pid(m,"01"),mil=p&&(p[0]&128)?"ON":"OFF";$("vM").textContent=mil;
+status("قراءة الأكواد المخزنة…","busy",75);var codes=dtcs(await send("03"));
+show(codes,mil==="ON");status(codes.length?"تم الفحص: "+codes.length+" كود":"تم الفحص: ما في أكواد","on",100);
+readLive();live=setInterval(readLive,3000)}
+$("go").onclick=async function(){if(busy)return;busy=true;$("go").disabled=true;clearInterval(live);$("res").innerHTML="";$("clr").hidden=true;tiles("--","--","--","--","--","--");
+try{if(mode==="sim")await simScan();else await btScan()}catch(e){status(e&&e.message?e.message:"فشل الاتصال","err",0)}
+busy=false;$("go").disabled=false;$("go").textContent="أعد الفحص"};
+$("clr").onclick=async function(){if(!confirm("بدك تمسح الأكواد؟ بتنمسح كمان بيانات التجميد، وبترجع اللمبة تضوي لو العطل ما انحل."))return;
+try{if(mode==="bt"&&tx){clearInterval(live);await send("04")}show([],false);status("تم مسح الأكواد","on",100)}catch(e){status(e.message,"err")}};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+</script>
+</body>
+</html>
