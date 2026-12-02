@@ -203,8 +203,10 @@ function send(c){lg("→ "+c);return new Promise(function(res,rej){var t=setTime
 function hex(r){return r.toUpperCase().split(/[\r\n]+/).map(function(l){return l.replace(/^\s*\d:/,"").trim()}).filter(function(l){return /^[0-9A-F ]+$/.test(l)&&l.replace(/ /g,"").length!==3}).join("").replace(/ /g,"")}
 function bytes(h){return (h.match(/../g)||[]).map(function(x){return parseInt(x,16)})}
 function pd(r,hd){var h=hex(r),i=h.indexOf(hd);return i<0?null:bytes(h.slice(i+hd.length))}
-function dtcs(r,hd){var h=hex(r),i=h.indexOf(hd);if(i<0)return[];var b=bytes(h.slice(i+2));if(b.length%2)b.shift();var o=[];
-for(var j=0;j+1<b.length;j+=2){var a=b[j],c=b[j+1];if(!a&&!c)continue;var k="PCBU"[a>>6]+((a>>4)&3)+(a&15).toString(16).toUpperCase()+("0"+c.toString(16)).slice(-2).toUpperCase();if(o.indexOf(k)<0)o.push(k)}return o}
+var CAN=false;
+function dcode(a,c){return "PCBU"[a>>6]+((a>>4)&3)+(a&15).toString(16).toUpperCase()+("0"+c.toString(16)).slice(-2).toUpperCase()}
+function dtcs(r,hd){var h=hex(r),i=h.indexOf(hd);if(i<0)return[];var b=bytes(h.slice(i+2));if(CAN||b.length%2)b.shift();var o=[];
+for(var j=0;j+1<b.length;j+=2){if(!b[j]&&!b[j+1])continue;var k=dcode(b[j],b[j+1]);if(o.indexOf(k)<0)o.push(k)}return o}
 function ready(b){var o=[],dz=(b[1]&8)!==0,nm=dz?RC:RS;[0,1,2].forEach(function(i){if(b[1]&(1<<i))o.push([RM[i],!(b[1]&(16<<i))])});
 for(var i=0;i<8;i++)if((b[2]&(1<<i))&&nm[i])o.push([nm[i],!(b[3]&(1<<i))]);return{d:dz,l:o}}
 async function btConnect(){
@@ -223,12 +225,13 @@ async function btScan(){await btConnect();D={vin:"",stored:[],pending:[],permane
 status("تحديد الحساسات المدعومة…","busy",30);SUP={};var bs=["00","20","40"];
 for(var k=0;k<bs.length;k++){var r=await send("01"+bs[k]);if(/UNABLE|ERROR/i.test(r)&&k===0)throw new Error("ما قدرت أتواصل مع السيارة. شغّل الكونتاكت (ON) وجرّب تاني.");var b=pd(r,"41"+bs[k]);if(!b||b.length<4)break;
 for(var i=0;i<32;i++)if(b[i>>3]&(128>>(i%8)))SUP[("0"+(parseInt(bs[k],16)+i+1).toString(16).toUpperCase()).slice(-2)]=1;if(!SUP[bs[k+1]])break}
+try{CAN=/[6-9]$/.test((await send("ATDPN")).replace(/[\r\n>\s]/g,""))}catch(e){}
 status("قراءة رقم الشاصي VIN…","busy",40);try{var h=hex(await send("0902")),i=h.indexOf("4902");if(i>=0){var v=bytes(h.slice(i+6)).map(function(x){return String.fromCharCode(x)}).join("").replace(/[^A-Z0-9]/g,"").slice(0,17);if(v.length===17)D.vin=v}}catch(e){}
 status("قراءة حالة اللمبة والجاهزية…","busy",50);var m=pd(await send("0101"),"4101");if(m&&m.length>=4){D.mil=!!(m[0]&128);D.ready=ready(m)}
 status("قراءة الأكواد المخزنة…","busy",60);D.stored=dtcs(await send("03"),"43");
 status("قراءة الأكواد المعلّقة…","busy",68);D.pending=dtcs(await send("07"),"47");
 status("قراءة الأكواد الدائمة…","busy",74);D.permanent=dtcs(await send("0A"),"4A");
-status("قراءة بيانات التجميد…","busy",80);try{var f=pd(await send("020200"),"420200");if(f&&f.length>=2&&(f[0]||f[1])){var fc=dtcs("43 "+(f[0]<16?"0":"")+f[0].toString(16)+" "+(f[1]<16?"0":"")+f[1].toString(16),"43")[0],fv={};
+status("قراءة بيانات التجميد…","busy",80);try{var f=pd(await send("020200"),"420200");if(f&&f.length>=2&&(f[0]||f[1])){var fc=dcode(f[0],f[1]),fv={};
 for(var j=0;j<LV.length;j++){var p=LV[j][0];if(["0C","0D","05","04","06","07","0B","11"].indexOf(p)<0||!SUP[p])continue;try{var q=pd(await send("02"+p+"00"),"42"+p+"00");if(q&&q.length)fv[p]=LV[j][3](q)}catch(e){}}D.ff={code:fc,v:fv}}}catch(e){}
 status("قراءة البيانات الحيّة…","busy",90);await readLive();finish();
 live=setInterval(async function(){if(busy)return;busy=true;try{await readLive();renderLive();renderAnalysis()}catch(e){}busy=false},4000)}
@@ -274,7 +277,7 @@ function finish(){$("out").hidden=false;renderInfo();renderAnalysis();renderCode
 function report(){var t=["تقرير فحص: المهندس محمد فواز أبو عامر",new Date().toLocaleString("ar"),"VIN: "+(D.vin||"غير متوفر"),"",analyze(D).map(function(a){return "["+SV[a[0]][0]+"] "+a[1]+" - "+a[2]}).join("\n")];return t.join("\n")}
 $("cp").onclick=function(){if(!D)return;try{navigator.clipboard.writeText(report());status("تم نسخ التقرير","on")}catch(e){status("تعذر النسخ","err")}};$("pr").onclick=function(){window.print()};
 $("go").onclick=async function(){if(busy)return;busy=true;$("go").disabled=true;clearInterval(live);D=null;$("out").hidden=true;
-try{if(mode==="sim")await simScan();else await btScan()}catch(e){status(e&&e.message?e.message:"فشل الاتصال","err",0)}
+try{if(mode==="sim")await simScan();else await btScan()}catch(e){status((e&&e.message?e.message:"فشل الاتصال")+" (راجع سجل الاتصال بآخر الصفحة)","err",0)}
 busy=false;$("go").disabled=false;$("go").textContent="أعد الفحص"};
 $("clr").onclick=async function(){if(!D||!confirm("بدك تمسح الأكواد؟ بتنمسح كمان بيانات التجميد وجاهزية الأنظمة، وبترجع اللمبة تضوي لو العطل ما انحل."))return;
 try{if(mode==="bt"&&tx){clearInterval(live);await send("04")}D.stored=[];D.pending=[];D.ff=null;D.mil=false;finish();status("تم مسح الأكواد","on",100)}catch(e){status(e.message,"err")}};
